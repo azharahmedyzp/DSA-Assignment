@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Hierarchy Visualizer</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent-color: #38bdf8;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: rgba(56, 189, 248, 0.2);
+            --faculty-color: #818cf8;
+            --dept-color: #fb7185;
+            --year-color: #34d399;
+            --session-color: #fbbf24;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.1) 0%, transparent 50%),
+                linear-gradient(rgba(15, 23, 42, 0.9) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.9) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInDown 1s ease-out;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            letter-spacing: -1px;
+        }
+
+        p.subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        /* Tree Visualization CSS */
+        .tree-container {
+            width: 100%;
+            max-width: 1400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .node-content {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 15px 25px;
+            border-radius: 16px;
+            margin: 20px;
+            min-width: 200px;
+            text-align: center;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 0 15px rgba(56, 189, 248, 0.1);
+            cursor: pointer;
+            z-index: 2;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+        }
+
+        .node-content:hover {
+            transform: scale(1.05) translateY(-5px);
+            box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.4), 0 0 20px rgba(56, 189, 248, 0.3);
+            border-color: var(--accent-color);
+        }
+
+        .node-label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            opacity: 0.7;
+        }
+
+        .node-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        /* Hierarchy Colors */
+        .root-node .node-content { border-left: 5px solid var(--accent-color); }
+        .faculty-node .node-content { border-left: 5px solid var(--faculty-color); }
+        .dept-node .node-content { border-left: 5px solid var(--dept-color); }
+        .year-node .node-content { border-left: 5px solid var(--year-color); }
+        .session-node .node-content { border-left: 5px solid var(--session-color); }
+
+        .children {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative;
+            padding-top: 40px;
+            width: 100%;
+        }
+
+        /* Connecting Lines */
+        .children::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 2px;
+            height: 40px;
+            background: linear-gradient(to bottom, var(--accent-color), var(--border-color));
+        }
+
+        .node:not(:only-child) > .children::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 20px;
+            right: 20px;
+            height: 2px;
+            background: var(--border-color);
+        }
+
+        .node:first-child > .children::after {
+            left: 50%;
+        }
+
+        .node:last-child > .children::after {
+            right: 50%;
+        }
+
+        /* Student Table Modal Style */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 40px;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 100%;
+            max-width: 1000px;
+            max-height: 80vh;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: modalScale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-header {
+            padding: 25px 40px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 0;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: var(--text-primary);
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.03);
+            text-align: left;
+            padding: 15px 25px;
+            font-weight: 600;
+            color: var(--accent-color);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 12px 25px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        tr:hover {
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .close-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover { background: rgba(239, 68, 68, 0.4); }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes modalScale {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Collapsed State */
+        .collapsed .children {
+            display: none;
+        }
+
+        .expand-indicator {
+            font-size: 0.7rem;
+            margin-top: 5px;
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .student-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--accent-color);
+            color: var(--bg-color);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>University Tree Visualizer</h1>
+        <p class="subtitle">Interactive Hierarchy of the Main Campus (Jamshoro)</p>
+    </header>
+
+    <div class="tree-container" id="tree">
+        <!-- Tree will be rendered here -->
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">Student List</h2>
+                <button class="close-btn" onclick="closeModal()">Close</button>
+            </div>
+            <div class="modal-body">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>S.NO</th>
+                            <th>ROLL NO</th>
+                            <th>NAME</th>
+                            <th>SURNAME</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-table-body">
+                        <!-- Students will be listed here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const studentData = [
+            ["2K25/IT/21", "ALISHBA", "KHOKHAR"], ["2K25/IT/93", "MUHAMMAD KHAN", "JUNEJO"],
+            ["2K25/IT/42", "AZHAR AHMED", "PATHAN"], ["2K25/IT/150", "WAHEED ALI", "KHOSO"],
+            ["2K25/IT/148", "VINOD KUMAR", "DARZI"], ["2K25/IT/133", "SHAHZAD ALI", "BARAN"],
+            ["2K25/IT/132", "SHAHNAWAZ", "BHANBHRO"], ["2K25/IT/66", "IQRA", "MINHAS RAJPUT"],
+            ["2K25/IT/152", "WAJID ALI", "BHAYO MUSLIM"], ["2K25/IT/105", "MUSABIHA", "SHAIKH"],
+            ["2K25/IT/101", "MUHAMMAD USAID", "QAZI"], ["2K25/IT/92", "MUHAMMAD JUNAID", "SHAIKH"],
+            ["2K25/IT/69", "IRFAN", "CHAHWAN"], ["2K25/IT/156", "ZAHID BALOCH", "BALOCH"],
+            ["2K25/IT/28", "ANUSHAH", "QURESHI"], ["2K25/IT/160", "ARSHAD ALI", "DOGAR"],
+            ["2K25/IT/5", "ABDUL MANAN MAJEED", "KHASKHELI"], ["2K25/IT/24", "AMNA", "JUTT"],
+            ["2K25/IT/4", "ABDUL LATIF", "MAGSI"], ["2K25/IT/22", "AMBAR", "TANOLI"],
+            ["2K25/IT/117", "PREETAM", "MEGHWAR"], ["2K25/IT/129", "SHAFIA ALI", "MEMON"],
+            ["2K25/IT/103", "MUHAMMAD YASIR ASAD", "MANSOORI"], ["2K25/IT/119", "QADIR BAKHSH", "CHANDIO"],
+            ["2K25/IT/125", "SADAF ALMAS", "ARAIN"], ["2K25/IT/107", "MUZAMIL AHMED", "DAHRI"],
+            ["2K25/IT/2", "ABDUL BASIT", "JAMALI"], ["2K25/IT/71", "JUNAID AHMED", "KALMATI BALOCH"],
+            ["2K25/IT/122", "RABIA", "NIZAMANI"], ["2K25/IT/25", "ANIL KUMAR", "CHOHAN"],
+            ["2K25/IT/145", "TEERATH KUMAR", "MEGHWAR"], ["2K25/IT/147", "UNZA", "RIND BALOCH"],
+            ["2K25/IT/13", "AHMED ALI", "RAHIMOON"], ["2K25/IT/141", "SURHAN FABIA", "SHAIKH"],
+            ["2K25/IT/60", "HASSAN KHANZAI", "YOUSUFZAI"], ["2K25/IT/108", "MUZAMIL HUSSAIN", "GAHO"],
+            ["2K25/IT/112", "NOOR MUHAMMAD", "TEEWINO"], ["2K25/IT/85", "MOOSA RAZA", "UMRANI"],
+            ["2K25/IT/58", "HASNAIN KHAN", "BROHI"], ["2K25/IT/70", "JABEEN ZAHRA", "HAZARA"],
+            ["2K25/IT/44", "BHAGWAN DAS", "MEGHWAR"], ["2K25/IT/37", "ASLAM ALI", "BATHAR"],
+            ["2K25/IT/67", "IQRA NOOR", "SHAKIH"], ["2K25/IT/16", "AKHTIAR AHMED", "SAMOON"],
+            ["2K25/IT/39", "ATIF AHMED", "SOOMRO"], ["2K25/IT/142", "SYEDA RIZWANA BUKHARI", "SYED"],
+            ["2K25/IT/65", "IMAN SHAHID", "ARAIN"], ["2K25/IT/165", "SARMAD KHAN", "KAKA"],
+            ["2K25/IT/135", "SHAKIR ALI", "JALBANI"], ["2K25/IT/139", "SHOAIB KHAN", "BETTANI"],
+            ["2K25/IT/33", "ARSHAD HUSSAIN", "SUHRIYANI"], ["2K25/IT/57", "HAMID ALI", "MALLAH"],
+            ["2K25/IT/46", "BILAWAL", "KHASKHELI"], ["2K25/IT/62", "HUSNA JUNAID", "URSANI"],
+            ["2K25/IT/8", "ABEERA KHAN", "PATHAN"], ["2K25/IT/104", "MUNIB UR REHMAN", "QURESHI"],
+            ["2K25/IT/9", "ABID ASGHAR", "SUHINDRO"], ["2K25/IT/7", "ABDULLAH", "JAKHRANI"],
+            ["2K25/IT/121", "QAZI FATEH MUHAMMAD NIZAMANI", "NIZAMANI"], ["2K25/IT/19", "ALI RAZA PATHAN", "PATHAN"],
+            ["2K25/IT/18", "ALI AHMED", "JAMALI"], ["2K25/IT/154", "YASIR NAWAZ", "SHAR"],
+            ["2K25/IT/14", "AHMED ALI", "RAJPUT"], ["2K25/IT/77", "KIRAN GUL", "ABBASI"],
+            ["2K25/IT/164", "MALEEHA", "KHOSO BALOUCH"], ["2K25/IT/81", "MAIRA ATTIQUE TAGO", "TAGO"],
+            ["2K25/IT/98", "MUHAMMAD TABISH QAZI", "SHAIKH"], ["2K25/IT/140", "SOHAIB RASHEED", "FAROOQI"],
+            ["2K25/IT/106", "MUSKAN FATIMA", "BROHI"], ["2K25/IT/143", "TANVEER", "MANGLANI"],
+            ["2K25/IT/163", "ZONISH", "SAMEJO"], ["2K25/IT/97", "MUHAMMAD SOOFIYAN", "CHUNDIGAR"],
+            ["2K25/IT/59", "HASSAAN", "NIZAMANI"], ["2K25/IT/130", "SHAHID ALI", "SATHIO"],
+            ["2K25/IT/83", "MISBAH", "THEBO"], ["2K25/IT/120", "QANDEEL SYED", "SYED JEELANI"],
+            ["2K25/IT/124", "SABA", "MALIK"], ["2K25/IT/26", "ANSH", "PANWAR"],
+            ["2K25/IT/114", "NOOR UL DIN", "SOOMRO"], ["2K25/IT/96", "MUHAMMAD MUSADIQUE", "JESSAR"],
+            ["2K25/IT/84", "MOMINA", "ARAIN"], ["2K25/IT/43", "BAKER ALI", "JAMALI"],
+            ["2K25/IT/20", "ALISHA MUSKAN", "ARAIN"], ["2K25/IT/128", "SANA", "DAHRI"],
+            ["2K25/IT/155", "ZAFARULLAH", "TEEWINO"], ["2K25/IT/109", "NABI BUX", "KORAI"],
+            ["2K25/IT/36", "ASIM ALI", "ARAIN"], ["2K25/IT/161", "FAHAD HASSAN", "WASSAN"],
+            ["2K25/IT/29", "AREEBA ALI", "-"], ["2K25/IT/52", "FARAZ", "PANHWAR"],
+            ["2K25/IT/61", "HIBA FATIMA", "MEMON"], ["2K25/IT/126", "SAJJAD ALI", "KALOI"],
+            ["2K25/IT/35", "ASADULLAH", "CHANDIO"], ["2K25/IT/144", "TANWEER ALI", "PANHWAR"],
+            ["2K25/IT/116", "PAWAN KUMAR", "MEGHWAR"], ["2K25/IT/95", "MUHAMMAD MOIZ", "MANJHAND"],
+            ["2K25/IT/151", "WAJID ALI", "MIRJAT"], ["2K25/IT/11", "ADNAN ALI SHAH", "SAYED"],
+            ["2K25/IT/64", "HUZEFA", "BHURGARI"], ["2K25/IT/40", "AWAIS AHMED", "PANHWAR"],
+            ["2K25/IT/48", "DHINESH KUMAR", "BHEEL"], ["2K25/IT/63", "HUSNAIN MIRBAHAR", "MIRBAHAR"],
+            ["2K25/IT/102", "MUHAMMAD USMAN", "ZOUR"], ["2K25/IT/38", "ATHAR ALI", "KHASKHELI"],
+            ["2K25/IT/68", "IQRAR ALI SHAH", "SYED"], ["2K25/IT/88", "MUHAMMAD ABDULLAH", "NOONARI"],
+            ["2K25/IT/47", "BIRJEES", "SAHITO"], ["2K25/IT/111", "NARENDER KUMAR", "SOOTAHAR"],
+            ["2K25/IT/91", "MUHAMMAD ILYAS", "SOLANGI"], ["2K25/IT/134", "SHAHZAIB", "UMRANI"],
+            ["2K25/IT/54", "FARMAN ALI", "SOLANGI"], ["2K25/IT/49", "EISHA", "ARAIN"],
+            ["2K25/IT/10", "ABUBAKAR", "SHORO"], ["2K25/IT/146", "UBAID ALI", "-"],
+            ["2K25/IT/50", "FAIZAN MEHMOOD", "JUTT"], ["2K25/IT/79", "MADADULLAH", "NOHRI"],
+            ["2K25/IT/12", "AFAQUE AHMED", "JAMALI"], ["2K25/IT/32", "ARESHA", "SANJRANI"],
+            ["2K25/IT/138", "SHOAIB AHMED", "HATTAR"], ["2K25/IT/99", "MUHAMMAD TALHA", "ARAIN"],
+            ["2K25/IT/30", "AREEBA ARBAB", "MEMON"], ["2K25/IT/51", "FARAN ALI", "SOOMRO"],
+            ["2K25/IT/56", "GHULAM ASGHAR", "SHAIKH"], ["2K25/IT/89", "MUHAMMAD FAIZYAB", "SIDDIQUI"],
+            ["2K25/IT/157", "ZAIN ALI RAZA", "MEMON"], ["2K25/IT/159", "ZUBAIR AHMED", "KAPRI"],
+            ["2K25/IT/100", "MUHAMMAD TALIB", "RAJAR"], ["2K25/IT/17", "ALI ABBASS TALPUR", "TALPUR"],
+            ["2K25/IT/149", "WAFA HUSSAIN", "MEKAN"], ["2K25/IT/87", "MUEEZ AHMEED", "MEMON"],
+            ["2K25/IT/153", "WAJID ALI", "JATOI"], ["2K25/IT/72", "JUNAID AHMED", "KHOSO"],
+            ["2K25/IT/53", "FARIS AHMED MEMON", "MEMON"], ["2K25/IT/45", "BILAL AHMED", "MAHESAR"],
+            ["2K25/IT/137", "SHAYAN ALI", "MALANO"], ["2K25/IT/6", "ABDUL RAOUF", "KALHORO"],
+            ["2K25/IT/80", "MAHEK RASOOL MEMON", "MEMON"], ["2K25/IT/113", "NOOR SEHAR", "RAJPUT"],
+            ["2K25/IT/76", "KINTARA MEMON", "MEMON"], ["2K25/IT/162", "NADEEM AHMED", "SOOMRO"],
+            ["2K25/IT/115", "PARVEZ AHMED", "-"], ["2K25/IT/90", "MUHAMMAD FARAZ KHAN", "YOUSUF ZAI PATHAN"],
+            ["2K25/IT/82", "MEHAK TAHIRA", "MIRRANI"], ["2K25/IT/3", "ABDUL LATIF", "NIZAMANI"],
+            ["2K25/IT/1", "ABDUL BASIT", "SYED"], ["2K25/IT/94", "MUHAMMAD MAAZ", "MEMON"],
+            ["2K25/IT/131", "SHAHID KHAN", "MASTOI"], ["2K25/IT/55", "GHAZANFAR NAWAZ", "NIZAMANI"],
+            ["2K25/IT/23", "AMNA", "ARAIN"], ["2K25/IT/158", "ZAIN UL ABDIN", "MEMON"],
+            ["2K25/IT/31", "AREESA FATIMA", "ABBASI"], ["2K25/IT/15", "AHMED HUSSAIN", "KHASKHELI"],
+            ["2K25/IT/110", "NAEEM HASSAN", "DANGRAJ"], ["2K25/IT/27", "ANUSHA ANWER", "-"],
+            ["2K25/IT/41", "AYAZ HUSSAIN", "SEHTO"], ["2K25/IT/127", "SAMEER AHMED", "SHAHANI"],
+            ["2K25/IT/34", "ASAD ALI", "SOOMRO"], ["2K25/IT/73", "KANIZ AISHA", "SOOMRO"],
+            ["2K25/IT/78", "KOYAL", "PANHWAR"]
+        ];
+
+        // Sort students by roll number (last part of string)
+        studentData.sort((a, b) => {
+            const numA = parseInt(a[0].split('/').pop());
+            const numB = parseInt(b[0].split('/').pop());
+            return numA - numB;
+        });
+
+        const hierarchy = {
+            name: "Main Campus (Jamshoro)",
+            type: "root",
+            children: [
+                {
+                    name: "Faculty of Engineering & Technology (FET)",
+                    type: "faculty",
+                    children: [
+                        { name: "Electronics", type: "dept" },
+                        { name: "Telecommunication", type: "dept" },
+                        { 
+                            name: "Information Technology", 
+                            type: "dept",
+                            children: [
+                                { name: "Year 1", type: "year" },
+                                { 
+                                    name: "Year 2", 
+                                    type: "year",
+                                    children: [
+                                        { 
+                                            name: "Morning", 
+                                            type: "session", 
+                                            students: studentData 
+                                        },
+                                        { name: "Evening", type: "session" }
+                                    ]
+                                },
+                                { name: "Year 3", type: "year" },
+                                { name: "Year 4", type: "year" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    name: "Faculty of Islamic Studies (FIS)",
+                    type: "faculty",
+                    children: [
+                        { name: "Comparative Religion", type: "dept" },
+                        { name: "Muslim History", type: "dept" }
+                    ]
+                },
+                {
+                    name: "Faculty of Arts (FA)",
+                    type: "faculty",
+                    children: [
+                        { name: "Philosophy", type: "dept" },
+                        { name: "Sindhi", type: "dept" },
+                        { name: "Urdu", type: "dept" }
+                    ]
+                }
+            ]
+        };
+
+        function renderTree(node, container) {
+            const nodeDiv = document.createElement('div');
+            nodeDiv.className = `node ${node.type}-node`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'node-content';
+            
+            let label = "";
+            switch(node.type) {
+                case 'root': label = "Campus"; break;
+                case 'faculty': label = "Faculty"; break;
+                case 'dept': label = "Department"; break;
+                case 'year': label = "Academic Year"; break;
+                case 'session': label = "Session"; break;
+            }
+
+            contentDiv.innerHTML = `
+                <div class="node-label">${label}</div>
+                <div class="node-name">${node.name}</div>
+            `;
+
+            if (node.students) {
+                contentDiv.innerHTML += `<div class="student-badge">${node.students.length} Students</div>`;
+                contentDiv.onclick = (e) => {
+                    e.stopPropagation();
+                    openModal(node.name, node.students);
+                };
+            } else if (node.children) {
+                contentDiv.innerHTML += `<div class="expand-indicator">⬍ Click to Toggle</div>`;
+                contentDiv.onclick = () => {
+                    nodeDiv.classList.toggle('collapsed');
+                };
+            }
+
+            nodeDiv.appendChild(contentDiv);
+
+            if (node.children && node.children.length > 0) {
+                const childrenDiv = document.createElement('div');
+                childrenDiv.className = 'children';
+                node.children.forEach(child => renderTree(child, childrenDiv));
+                nodeDiv.appendChild(childrenDiv);
+            }
+
+            container.appendChild(nodeDiv);
+        }
+
+        function openModal(title, students) {
+            document.getElementById('modal-title').innerText = `Student List: ${title}`;
+            const tbody = document.getElementById('student-table-body');
+            tbody.innerHTML = '';
+            
+            students.forEach((s, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${s[0]}</td>
+                    <td>${s[1]}</td>
+                    <td>${s[2]}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+        }
+
+        // Initialize
+        const treeRoot = document.getElementById('tree');
+        renderTree(hierarchy, treeRoot);
+
+        // Auto-collapse deep levels initially to keep it clean
+        document.querySelectorAll('.year-node').forEach(el => el.classList.add('collapsed'));
+        
+    </script>
+</body>
+</html>
